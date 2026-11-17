@@ -1,0 +1,344 @@
+openapi: 3.1.0
+info:
+  title: Aarogya Drishti API (documented subset)
+  version: 1.0.0
+  description: >-
+    Selected route documentation for the non-clinical simulation. This is not a
+    complete API contract; consult server/src/routes and validators for the
+    authoritative route and request-validation behavior.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local simulation only
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Consent
+  - name: Screening
+  - name: AI transparency
+  - name: District
+  - name: Demo administration
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check API, database, and storage configuration status
+      security: []
+      responses:
+        "200":
+          description: API health and dependency status
+        "503":
+          description: Database unavailable
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate a user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        "200":
+          description: Authenticated session or MFA challenge
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate the refresh session
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: New access token and rotated secure refresh cookie
+        "401":
+          $ref: "#/components/responses/Error"
+  /consents:
+    get:
+      tags: [Consent]
+      summary: List consent records in the caller's permitted care scope
+      parameters:
+        - in: query
+          name: patientId
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+      responses:
+        "200":
+          description: Consent history; the operation is audit logged
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Consent]
+      summary: Record a consent grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consentType, language, textVersion, method]
+              properties:
+                patientId:
+                  type: string
+                consentType:
+                  type: string
+                  enum: [examination, imaging, teleconsultation, data_processing]
+                language:
+                  type: string
+                  enum: [en, te]
+                textVersion:
+                  type: string
+                method:
+                  type: string
+      responses:
+        "201":
+          description: Consent event recorded
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /consents/{id}/withdraw:
+    patch:
+      tags: [Consent]
+      summary: Append a consent withdrawal event
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      responses:
+        "200":
+          description: Withdrawal event recorded; earlier consent remains immutable
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /screenings:
+    get:
+      tags: [Screening]
+      summary: List assigned screening records
+      responses:
+        "200":
+          description: Assigned screening queue (maximum 50 records)
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Screening]
+      summary: Create a screening with required consent and assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patientRef, consentAccepted, consentMethod]
+              properties:
+                patientRef:
+                  type: string
+                  pattern: "^[a-fA-F0-9]{24}$"
+                screeningType:
+                  type: string
+                  enum: [oral_cavity]
+                consentAccepted:
+                  const: true
+                consentMethod:
+                  type: string
+                  enum: [written, verbal, digital]
+                findings:
+                  type: object
+                exposureHistory:
+                  type: object
+                notes:
+                  type: string
+                  maxLength: 1500
+      responses:
+        "201":
+          description: Screening recorded and audited
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /screenings/{id}:
+    get:
+      tags: [Screening]
+      summary: Read an assigned screening review context (doctor only)
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      responses:
+        "200":
+          description: Screening, consent-filtered media, AI history, and signed reviews
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /screenings/{id}/reviews:
+    post:
+      tags: [Screening]
+      summary: Sign a versioned clinician review separately from AI output
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, conclusion]
+              properties:
+                decision:
+                  type: string
+                  enum: [agree, disagree, defer]
+                conclusion:
+                  type: string
+                  minLength: 2
+                  maxLength: 3000
+                nextSteps:
+                  type: string
+                  maxLength: 2000
+                aiOutputRef:
+                  type: string
+      responses:
+        "201":
+          description: Signed review saved as a new version
+        "403":
+          $ref: "#/components/responses/Error"
+  /ai/model-transparency:
+    get:
+      tags: [AI transparency]
+      summary: Read model provenance and aggregate clinician review counts
+      responses:
+        "200":
+          description: Model card and aggregate analytics; no patient identifiers
+        "403":
+          $ref: "#/components/responses/Error"
+  /district/dashboard:
+    get:
+      tags: [District]
+      summary: Read suppressed aggregate-only district indicators
+      parameters:
+        - in: query
+          name: village
+          schema:
+            type: string
+        - in: query
+          name: phc
+          schema:
+            type: string
+        - in: query
+          name: mandal
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Aggregate counts; small cells below five are suppressed
+        "403":
+          $ref: "#/components/responses/Error"
+  /district/export.csv:
+    get:
+      tags: [District]
+      summary: Export aggregate-only district data
+      responses:
+        "200":
+          description: CSV export; export itself is audited
+          content:
+            text/csv:
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Error"
+  /admin/demo-mode:
+    get:
+      tags: [Demo administration]
+      summary: Read super-admin demo configuration
+      responses:
+        "200":
+          description: Demo mode and checklist state
+        "403":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [Demo administration]
+      summary: Enable or disable simulation demo mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        "200":
+          description: Demo configuration updated and audited
+        "403":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: aarogya_refresh
+  parameters:
+    ObjectId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+  responses:
+    Error:
+      description: Consistent API error envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+security:
+  - bearerAuth: []

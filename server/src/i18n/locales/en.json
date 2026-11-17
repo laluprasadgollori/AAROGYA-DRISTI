@@ -1,0 +1,5 @@
+{
+  "passwordResetSubject": "Reset your Aarogya Drishti password",
+  "passwordResetIntro": "Use this one-time link to reset your Aarogya Drishti password:",
+  "passwordResetExpiry": "This link expires in 30 minutes and can be used only once."
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+# Generated PWA service workers from prior builds.
+/5ff9eed2db7dc6a313654ae1ab7bf64e/sw.js
+/6bfabbc4a7737b187e48b7bdaf52f5fe/sw.js
+/91ae8b39b0109a3ce90352667b31880b/sw.js
+/9d6d120b6172e16e40d98bf6b0617b30/sw.js
+/9d93f9e900e74bfa4bf59301a776dc74/sw.js
+/d8ed00943d6c8d1a27ed69f024d720f7/sw.js
+/ed5e010d18f2a8e92db6b1fc29777bb7/sw.js
