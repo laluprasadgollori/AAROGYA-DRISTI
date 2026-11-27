@@ -3,7 +3,7 @@ import i18n from '../i18n/i18n.js';
 import { showToast } from '../utils/toast.js';
 
 export const apiClient = axios.create({
-  baseURL: '/api/v1',
+  baseURL: 'https://aarogya-dristi-backend.onrender.com',
   timeout: 10000,
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },

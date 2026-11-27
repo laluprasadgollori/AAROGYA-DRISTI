@@ -120,7 +120,7 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+app.use(cors());
 app.use(compression());
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
